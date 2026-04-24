@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
-import '../../../../../helper_dev/fakes/character_factory.dart';
 import '../../../../controllers/characters_view_model.dart';
 import 'package:signals_flutter/signals_flutter.dart';
 
 class CharactersFab extends StatelessWidget {
   final CharactersViewModel viewModel;
+  final VoidCallback onAdd;
 
-  const CharactersFab({super.key, required this.viewModel});
+  const CharactersFab({
+    super.key,
+    required this.viewModel,
+    required this.onAdd,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -15,12 +19,7 @@ class CharactersFab extends StatelessWidget {
           viewModel.commands.createCharacterCommand.isExecuting.value;
 
       return FloatingActionButton(
-        onPressed: isExecuting
-            ? null
-            : () async {
-                final character = CharacterFactory.list(1).first;
-                await viewModel.commands.addCharacter(character);
-              },
+        onPressed: isExecuting ? null : onAdd,
         child: isExecuting
             ? const SizedBox(
                 width: 22,

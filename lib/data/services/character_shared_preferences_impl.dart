@@ -14,9 +14,36 @@ final class CharacterSharedPreferencesService
   static const String _storageKey = 'characters';
 
   @override
-  Future<CharacterResult> deleteCharacter(String id) {
-    // TODO: implement deleteCharacter
-    throw UnimplementedError();
+  Future<CharacterResult> deleteCharacter(String id) async {
+    try {
+      final currentResult = await getAllCharacters();
+
+      return await currentResult.fold(
+        onSuccess: (characters) async {
+          final exists = characters.any((c) => c.id == id);
+
+          if (!exists) {
+            return Error(InputFailure('Personagem com id $id não encontrado.'));
+          }
+
+          final updatedCharacters =
+              characters.where((c) => c.id != id).toList();
+          await _saveCharacters(updatedCharacters);
+
+          // retorna o personagem deletado
+          final deleted = characters.firstWhere((c) => c.id == id);
+          return Success(deleted);
+        },
+        onFailure: (failure) async {
+          return Error(failure);
+        },
+      );
+    } catch (e) {
+      return Error(
+        ApiLocalFailure(
+            'Shared Preferences - Erro ao deletar personagem: $e'),
+      );
+    }
   }
 
   @override
@@ -38,15 +65,37 @@ final class CharacterSharedPreferencesService
       return Success(characters);
     } catch (e) {
       return Error(
-        ApiLocalFailure('Shared Preferences - Erro ao obter personagens: $e'),
+        ApiLocalFailure(
+            'Shared Preferences - Erro ao obter personagens: $e'),
       );
     }
   }
 
   @override
-  Future<CharacterResult> getCharacterById(String id) {
-    // TODO: implement getCharacterById
-    throw UnimplementedError();
+  Future<CharacterResult> getCharacterById(String id) async {
+    try {
+      final currentResult = await getAllCharacters();
+
+      return currentResult.fold(
+        onSuccess: (characters) {
+          final character = characters.where((c) => c.id == id).firstOrNull;
+
+          if (character == null) {
+            return Error(InputFailure('Personagem com id $id não encontrado.'));
+          }
+
+          return Success(character);
+        },
+        onFailure: (failure) {
+          return Error(failure);
+        },
+      );
+    } catch (e) {
+      return Error(
+        ApiLocalFailure(
+            'Shared Preferences - Erro ao obter personagem por id: $e'),
+      );
+    }
   }
 
   @override
@@ -56,12 +105,25 @@ final class CharacterSharedPreferencesService
 
       return await currentResult.fold(
         onSuccess: (characters) async {
-          final updatedCharacters = [...characters, character];
+          final index = characters.indexWhere((c) => c.id == character.id);
+
+          List<Character> updatedCharacters;
+
+          if (index >= 0) {
+            // personagem já existe: substitui (edição)
+            updatedCharacters = [...characters];
+            updatedCharacters[index] = character;
+          } else {
+            // personagem novo: adiciona
+            updatedCharacters = [...characters, character];
+          }
+
           await _saveCharacters(updatedCharacters);
           return Success(character);
         },
         onFailure: (failure) async {
           if (failure is EmptyResultFailure) {
+            // lista vazia: salva como primeiro personagem
             await _saveCharacters([character]);
             return Success(character);
           }
@@ -69,10 +131,10 @@ final class CharacterSharedPreferencesService
           return Error(ApiLocalFailure());
         },
       );
-      
     } catch (e) {
       return Error(
-        ApiLocalFailure('Shared Preferences - Erro ao salvar personagem: $e'),
+        ApiLocalFailure(
+            'Shared Preferences - Erro ao salvar personagem: $e'),
       );
     }
   }

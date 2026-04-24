@@ -14,11 +14,15 @@ import 'package:signals_flutter/signals_flutter.dart';
 class CharactersBody extends StatelessWidget {
   final CharactersViewModel viewModel;
   final Account account;
+  final Future<void> Function(Character character) onDelete;
+  final Future<void> Function(Character character) onEdit;
 
   const CharactersBody({
     super.key,
     required this.viewModel,
     required this.account,
+    required this.onDelete,
+    required this.onEdit,
   });
 
   @override
@@ -30,10 +34,9 @@ class CharactersBody extends StatelessWidget {
       final characters = viewModel.charactersState.sortedCharacters.value;
 
       return RefreshIndicator(
-        onRefresh: () async {},
+        onRefresh: () async => viewModel.commands.fetchCharacters(),
         child: CustomScrollView(
           slivers: [
-            /// Header
             SliverToBoxAdapter(
               child: Padding(
                 padding: AppSpacing.paddingMd,
@@ -41,10 +44,8 @@ class CharactersBody extends StatelessWidget {
               ),
             ),
 
-            /// Filtros
             SliverToBoxAdapter(child: FilterPanel(viewModel: viewModel)),
 
-            /// Conteúdo (loading | empty | lista)
             if (isLoading)
               SliverFillRemaining(
                 hasScrollBody: false,
@@ -63,8 +64,8 @@ class CharactersBody extends StatelessWidget {
                     final character = characters[index];
                     return CharacterListItem(
                       character: character,
-                      onDelete: () {},
-                      onTap: () {},
+                      onDelete: () => onDelete(character),
+                      onTap: () => onEdit(character),
                     );
                   }, childCount: characters.length),
                 ),
@@ -75,47 +76,6 @@ class CharactersBody extends StatelessWidget {
     });
   }
 }
-
-// class EmptyState extends StatelessWidget {
-//   const EmptyState({super.key});
-
-//   @override
-//   Widget build(BuildContext context) {
-//     return Center(
-//       child: Padding(
-//         padding: const EdgeInsets.symmetric(
-//           horizontal: AppSpacing.xxl,
-//           vertical: AppSpacing.xxl,
-//         ),
-//         child: Column(
-//           // mainAxisSize: MainAxisSize.max,
-//           // mainAxisAlignment: MainAxisAlignment.start,
-//           children: [
-//             Icon(
-//               Icons.people_outline,
-//               size: 72,
-//               color: Theme.of(context).colorScheme.outline,
-//             ),
-//             const SizedBox(height: AppSpacing.md),
-//             Text(
-//               'Nenhum personagem encontrado',
-//               textAlign: TextAlign.center,
-//               style: context.textStyles.titleMedium?.semiBold,
-//             ),
-//             const SizedBox(height: AppSpacing.sm),
-//             Text(
-//               'Adicione seu primeiro personagem usando o botão +',
-//               textAlign: TextAlign.center,
-//               style: context.textStyles.bodyMedium?.withColor(
-//                 Theme.of(context).colorScheme.onSurfaceVariant,
-//               ),
-//             ),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-// }
 
 /// Item da lista de personagens
 class CharacterListItem extends StatelessWidget {
@@ -163,7 +123,8 @@ class CharacterListItem extends StatelessWidget {
                 context: context,
                 builder: (context) => AlertDialog(
                   title: const Text('Confirmar exclusão'),
-                  content: Text('Deseja realmente excluir ${character.name}?'),
+                  content:
+                      Text('Deseja realmente excluir ${character.name}?'),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, false),
@@ -194,7 +155,6 @@ class CharacterListItem extends StatelessWidget {
             padding: AppSpacing.paddingMd,
             child: Row(
               children: [
-                // Indicador de raridade
                 Container(
                   width: 4,
                   height: 60,
@@ -204,7 +164,6 @@ class CharacterListItem extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
-                // Conteúdo principal
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,7 +257,6 @@ class FilterPanel extends StatelessWidget {
         ),
         child: Column(
           children: [
-            // Cabeçalho do painel
             InkWell(
               onTap: state.toggleFilterPanel,
               child: Padding(
@@ -316,10 +274,8 @@ class FilterPanel extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
                     if (filtersCount > 0) ...[
                       const SizedBox(width: 6),
-
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -339,24 +295,19 @@ class FilterPanel extends StatelessWidget {
                         ),
                       ),
                     ],
-
                     const Spacer(),
-
                     if (filtersCount > 0)
                       TextButton.icon(
                         onPressed: state.clearFilters,
                         icon: const Icon(Icons.clear, size: 16),
                         label: const Text('Limpar'),
                         style: TextButton.styleFrom(
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.onSecondary,
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          foregroundColor:
+                              Theme.of(context).colorScheme.onSecondary,
+                          textStyle:
+                              const TextStyle(fontWeight: FontWeight.bold),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                          ),
+                              horizontal: AppSpacing.sm),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                       ),
@@ -368,10 +319,7 @@ class FilterPanel extends StatelessWidget {
                 ),
               ),
             ),
-
-            // Conteúdo do painel (expansível)
             if (isExpanded)
-              // if (_isExpanded)
               SizedBox(
                 width: double.infinity,
                 child: _FiltersContent(state: state),
@@ -401,7 +349,6 @@ class _FiltersContent extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            /// 🔹 RARIDADE
             _FilterSection(
               title: 'Raridade',
               sectionKey: 'rarity',
@@ -410,10 +357,8 @@ class _FiltersContent extends StatelessWidget {
                 spacing: AppSpacing.xs,
                 runSpacing: AppSpacing.xs,
                 children: CharacterRarity.values.map((rarity) {
-                  final isSelected = state.selectedRarities.value.contains(
-                    rarity,
-                  );
-
+                  final isSelected =
+                      state.selectedRarities.value.contains(rarity);
                   return FilterChip(
                     label: Text(
                       rarity.displayName,
@@ -425,8 +370,6 @@ class _FiltersContent extends StatelessWidget {
                 }).toList(),
               ),
             ),
-
-            /// 🔹 CLASSE
             _FilterSection(
               title: 'Classe',
               sectionKey: 'class',
@@ -435,10 +378,8 @@ class _FiltersContent extends StatelessWidget {
                 spacing: AppSpacing.xs,
                 runSpacing: AppSpacing.xs,
                 children: CharacterClass.values.map((characterClass) {
-                  final isSelected = state.selectedClasses.value.contains(
-                    characterClass,
-                  );
-
+                  final isSelected =
+                      state.selectedClasses.value.contains(characterClass);
                   return FilterChip(
                     label: Text(
                       characterClass.displayName,
@@ -450,8 +391,6 @@ class _FiltersContent extends StatelessWidget {
                 }).toList(),
               ),
             ),
-
-            /// 🔹 LEVEL
             _FilterSection(
               title: 'Level',
               sectionKey: 'level',
@@ -513,9 +452,7 @@ class _FilterSection extends StatelessWidget {
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
+                          horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.primary,
                         borderRadius: BorderRadius.circular(10),
@@ -539,7 +476,6 @@ class _FilterSection extends StatelessWidget {
               ),
             ),
           ),
-
           AnimatedCrossFade(
             firstChild: const SizedBox.shrink(),
             secondChild: Padding(
@@ -551,7 +487,6 @@ class _FilterSection extends StatelessWidget {
                 : CrossFadeState.showFirst,
             duration: const Duration(milliseconds: 200),
           ),
-
           const SizedBox(height: AppSpacing.md),
         ],
       );

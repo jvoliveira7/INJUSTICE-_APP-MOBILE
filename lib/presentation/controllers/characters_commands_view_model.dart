@@ -9,16 +9,23 @@ class CharactersCommandsViewModel {
   final CharactersStateViewmodel state;
   final GetAllCharactersCommand _getAccountCommand;
   final CreateCharacterCommand _createCharacterCommand;
+  final UpdateCharacterCommand _updateCharacterCommand;
+  final DeleteCharacterCommand _deleteCharacterCommand;
 
   CharactersCommandsViewModel({
     required this.state,
     required GetAllCharactersCommand getAccountCommand,
     required CreateCharacterCommand createCharacterCommand,
-  }) : _getAccountCommand = getAccountCommand,
-       _createCharacterCommand = createCharacterCommand {
-    // Observers para cada comando
+    required UpdateCharacterCommand updateCharacterCommand,
+    required DeleteCharacterCommand deleteCharacterCommand,
+  })  : _getAccountCommand = getAccountCommand,
+        _createCharacterCommand = createCharacterCommand,
+        _updateCharacterCommand = updateCharacterCommand,
+        _deleteCharacterCommand = deleteCharacterCommand {
     _observeGetAllCharacters();
     _observeCreateCharacter();
+    _observeUpdateCharacter();
+    _observeDeleteCharacter();
   }
 
   // ========================================================
@@ -26,6 +33,8 @@ class CharactersCommandsViewModel {
   // ========================================================
   GetAllCharactersCommand get getAllCharactersCommand => _getAccountCommand;
   CreateCharacterCommand get createCharacterCommand => _createCharacterCommand;
+  UpdateCharacterCommand get updateCharacterCommand => _updateCharacterCommand;
+  DeleteCharacterCommand get deleteCharacterCommand => _deleteCharacterCommand;
 
   // ========================================================
   //   MÉTODO GENÉRICO DE OBSERVAÇÃO DE COMANDOS
@@ -36,22 +45,19 @@ class CharactersCommandsViewModel {
     void Function(Failure err)? onFailure,
   }) {
     effect(() {
-      // 1) Ignora enquanto está executando
       if (command.isExecuting.value) return;
 
-      // 2) Ignora até existir um resultado
       final result = command.result.value;
       if (result == null) return;
 
-      // 3) Sucesso ou falha
       result.fold(
         onSuccess: (data) {
-          state.clearMessage(); // sempre limpa erros em sucesso
-          onSuccess(data); // ação específica para esse comando
+          state.clearMessage();
+          onSuccess(data);
           command.clear();
         },
         onFailure: (err) {
-          state.setMessage(err.msg); // registra o erro no estado
+          state.setMessage(err.msg);
           if (onFailure != null) onFailure(err);
           command.clear();
         },
@@ -63,45 +69,76 @@ class CharactersCommandsViewModel {
   //   OBSERVERS ESPECÍFICOS
   // ========================================================
 
-  /// Buscar todos os personagens
   void _observeGetAllCharacters() {
     _observeCommand<List<Character>>(
       _getAccountCommand,
       onSuccess: (characters) {
-        state.clearMessage(); // Limpa mensagens anteriores
+        state.clearMessage();
         state.state.value = characters;
       },
-      onFailure: (err) =>
-          state.setMessage(err.msg), // registra o erro no estado
+      onFailure: (err) => state.setMessage(err.msg),
     );
   }
-  /// Criar um novo personagem
-  void _observeCreateCharacter() {  
+
+  void _observeCreateCharacter() {
     _observeCommand<Character>(
       _createCharacterCommand,
       onSuccess: (newCharacter) {
         final currentList = state.state.value;
-        final newlist = [...currentList, newCharacter]; // Adiciona o novo personagem à lista
-        state.state.value = newlist; 
+        state.state.value = [...currentList, newCharacter];
       },
-      onFailure: (err) =>
-          state.setMessage(err.msg), // registra o erro no estado
+      onFailure: (err) => state.setMessage(err.msg),
+    );
+  }
+
+  void _observeUpdateCharacter() {
+    _observeCommand<Character>(
+      _updateCharacterCommand,
+      onSuccess: (updatedCharacter) {
+        final currentList = List<Character>.from(state.state.value);
+        final index = currentList.indexWhere((c) => c.id == updatedCharacter.id);
+        if (index >= 0) {
+          currentList[index] = updatedCharacter;
+          state.state.value = currentList;
+        }
+      },
+      onFailure: (err) => state.setMessage(err.msg),
+    );
+  }
+
+  void _observeDeleteCharacter() {
+    _observeCommand<Character>(
+      _deleteCharacterCommand,
+      onSuccess: (deletedCharacter) {
+        final currentList = state.state.value;
+        state.state.value =
+            currentList.where((c) => c.id != deletedCharacter.id).toList();
+      },
+      onFailure: (err) => state.setMessage(err.msg),
     );
   }
 
   // ========================================================
   //   MÉTODOS PÚBLICOS (CHAMADOS PELOS WIDGETS)
-  //   que disparam os commands
   // ========================================================
-  /// buscca personagens e atualiza o estado
+
   Future<void> fetchCharacters() async {
-    state.clearMessage(); // Limpa mensagens anteriores
+    state.clearMessage();
     await _getAccountCommand.executeWith(());
   }
 
-  /// adiciona personagem e atualiza o estado
   Future<void> addCharacter(Character character) async {
-    state.clearMessage(); // Limpa mensagens anteriores
+    state.clearMessage();
     await _createCharacterCommand.executeWith((character: character));
+  }
+
+  Future<void> updateCharacter(Character character) async {
+    state.clearMessage();
+    await _updateCharacterCommand.executeWith((character: character));
+  }
+
+  Future<void> deleteCharacter(String id) async {
+    state.clearMessage();
+    await _deleteCharacterCommand.executeWith((id: id));
   }
 }

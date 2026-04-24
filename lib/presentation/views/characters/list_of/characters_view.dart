@@ -3,17 +3,11 @@ import 'widgets/characters_app_bar.dart';
 import 'widgets/characters_body.dart';
 import 'widgets/characters_floating_button.dart';
 import '../../../../core/di/dependency_injection.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../domain/models/account_entity.dart';
 import '../../../../domain/models/character_entity.dart';
-import '../../../../domain/models/extensions/character_ui.dart';
-import '../../../controllers/characters_state_viewmodel.dart';
 import '../../../controllers/characters_view_model.dart';
-import '../../../widgets/account_summary_card.dart';
 import '../../../widgets/app_drawer.dart';
-import '../../../widgets/loading_indicator.dart';
-import '../../../widgets/star_rating.dart';
-import 'package:signals_flutter/signals_flutter.dart';
+import 'character_form_view.dart';
 
 /// Página de listagem de personagens
 class CharactersView extends StatefulWidget {
@@ -27,6 +21,7 @@ class CharactersView extends StatefulWidget {
 
 class _CharactersViewState extends State<CharactersView> {
   late final CharactersViewModel _viewModel;
+
   Account get account => widget.account;
 
   @override
@@ -38,31 +33,50 @@ class _CharactersViewState extends State<CharactersView> {
     });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // _viewModel.refresh();
-  }
-
   Future<void> _deleteCharacter(Character character) async {
-    // await _viewModel.deleteCharacter(character.id);
+    await _viewModel.commands.deleteCharacter(character.id);
 
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('${character.name} removido')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${character.name} removido')),
+      );
     }
+  }
+
+  Future<void> _editCharacter(Character character) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CharacterFormView(
+          viewModel: _viewModel,
+          character: character,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addCharacter() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CharacterFormView(viewModel: _viewModel),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: CharactersAppBar(state: _viewModel.charactersState),
-
       drawer: AppDrawer(),
-      body: CharactersBody(account: account, viewModel: _viewModel),
-      floatingActionButton: CharactersFab(viewModel: _viewModel),
+      body: CharactersBody(
+        account: account,
+        viewModel: _viewModel,
+        onDelete: _deleteCharacter,
+        onEdit: _editCharacter,
+      ),
+      floatingActionButton: CharactersFab(
+        viewModel: _viewModel,
+        onAdd: _addCharacter,
+      ),
     );
   }
 }
-
